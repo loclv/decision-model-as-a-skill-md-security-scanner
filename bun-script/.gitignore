@@ -1,0 +1,17 @@
+node_modules
+
+dist
+coverage
+
+logs
+_.log
+
+.env
+.env.development.local
+.env.test.local
+.env.production.local
+.env.local
+
+*.tsbuildinfo
+
+.DS_Store
