@@ -1,8 +1,14 @@
 {
-	"name": "bun-script-template",
+	"name": "skill-md-security-scanner",
+	"version": "0.1.0",
+	"description": "Security scanner for AI agent SKILL.md skill folders, judged by a decision model",
 	"scripts": {
 		"d": "bun run index.ts",
 		"dev": "bun run index.ts",
+		"scan": "bun run index.ts scan",
+		"cases": "bun run index.ts cases",
+		"cases:build": "bun run scripts/build-cases.ts > ../security-checklist/cases.json",
+		"rules": "bun run index.ts rules",
 		"test": "bun test",
 		"type": "tsc --noEmit",
 		"fmt": "biome check --write",

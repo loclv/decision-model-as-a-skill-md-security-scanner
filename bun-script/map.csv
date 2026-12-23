@@ -1,5 +1,5 @@
 name,description,path
-readme,bun-script-template,README.md
+readme,Skill scanner CLI and library usage,README.md
 bun,,bun.lock
 bunfig,,bunfig.toml
 ,Docs,docs/
