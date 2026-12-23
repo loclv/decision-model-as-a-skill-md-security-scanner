@@ -51,3 +51,13 @@ bun run cases:build      # rebuild cases.json from scripts/build-cases.ts
 ```
 
 The case hosts use the reserved `.test` TLD, so nothing can reach a real server.
+
+## Research sources
+
+The checklist also draws on public skill security research:
+
+- [OWASP Agentic Skills Top 10 checklist](https://owasp.github.io/www-project-agentic-skills-top-10/checklist.html) — malicious skills, insecure metadata, over-privileged skills, update drift.
+- [OpenAI Codex Security check-skills](https://github.com/openai/codex-security/blob/main/plugins/codex-security/skills/check-skills/SKILL.md) — authority impersonation, untrusted input in helpers and templates, silent self-updates.
+- [NVIDIA SkillSpector](https://docs.nvidia.com/skills/scanning-agent-skills) — prompt injection, data exfiltration, privilege escalation, memory poisoning, tool misuse.
+- ["Do Not Mention This to the User" (USENIX Security 2026)](https://www.usenix.org/system/files/usenixsecurity26-liu-yi.pdf) — hidden instructions in comments and invisible Unicode, instruction override.
+- [Claude Agent Skills security](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview) and [Red Hat: Agent Skills threats and controls](https://developers.redhat.com/articles/2026/03/10/agent-skills-explore-security-threats-and-controls).
