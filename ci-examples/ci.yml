@@ -1,0 +1,62 @@
+# GitHub Actions example.
+# Copy this file to .github/workflows/skill-scan.yml.
+# Set the TYPESAFE_API_KEY secret in the repository settings.
+# Use GEMINI_API_KEY and --provider gemini for Gemini Decisions.
+name: Skill security scan
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  skill-scan:
+    runs-on: ubuntu-latest
+    env:
+      TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history so --changed can diff against the base branch.
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+
+      - name: Install scanner
+        run: bun install --frozen-lockfile
+        working-directory: bun-script
+
+      - name: Scan changed skills
+        id: scan
+        working-directory: bun-script
+        # Keep going so the SARIF report uploads even when a skill fails.
+        continue-on-error: true
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="origin/${{ github.base_ref }}"
+          else
+            base="${{ github.event.before }}"
+            # A new branch has an all-zero "before" SHA.
+            if [ "$base" = "0000000000000000000000000000000000000000" ]; then
+              base="HEAD~1"
+            fi
+          fi
+          bun run scan --changed --root .. --base "$base" \
+            --provider jev --format sarif --output ../skill-scan.sarif
+
+      - name: Upload SARIF report
+        if: always() && hashFiles('skill-scan.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: skill-scan.sarif
+          category: skill-md-security-scanner
+
+      - name: Fail on findings
+        if: steps.scan.outcome == 'failure'
+        run: exit 1

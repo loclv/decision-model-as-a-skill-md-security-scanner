@@ -1,0 +1,39 @@
+# GitLab CI example.
+# Copy this file to .gitlab-ci.yml.
+# Set the TYPESAFE_API_KEY CI/CD variable in the project settings (masked).
+# Use GEMINI_API_KEY and --provider gemini for Gemini Decisions.
+stages:
+  - test
+
+variables:
+  # Full history so --changed can diff against the target branch.
+  GIT_DEPTH: 0
+
+skill-scan:
+  stage: test
+  image: oven/bun:1.4.2
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  before_script:
+    - cd bun-script
+    - bun install --frozen-lockfile
+  script:
+    - |
+      if [ -n "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" ]; then
+        git fetch origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" || true
+        base="origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+      else
+        base="$CI_COMMIT_BEFORE_SHA"
+        case "$base" in
+          0000000000000000000000000000000000000000) base="HEAD~1" ;;
+        esac
+      fi
+      bun run scan --changed --root .. --base "$base" \
+        --provider jev --format json --output ../skill-scan.json
+  artifacts:
+    # Keep the report even when the scan fails on findings.
+    when: always
+    paths:
+      - skill-scan.json
+    expire_in: 1 week

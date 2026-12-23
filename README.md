@@ -35,7 +35,7 @@ bun run scan ./skill --format sarif --output results.sarif
 
 Static rules run even without the model. Secrets and email addresses are removed before any text leaves the machine.
 
-See [bun-script/README.md](bun-script/README.md) for all options, report formats, exit codes, CI/CD use and library use.
+See [bun-script/README.md](bun-script/README.md) for all options, report formats, exit codes, CI/CD use and library use. See [ci-examples/](ci-examples) for ready-to-copy GitHub Actions and GitLab CI pipelines.
 
 ## Checklist and cases
 
