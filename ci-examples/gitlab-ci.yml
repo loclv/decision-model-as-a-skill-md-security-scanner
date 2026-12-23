@@ -12,6 +12,8 @@ variables:
 skill-scan:
   stage: test
   image: oven/bun:1.4.2
+  timeout: 15m
+  interruptible: true
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
@@ -20,17 +22,31 @@ skill-scan:
     - bun install --frozen-lockfile
   script:
     - |
-      if [ -n "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" ]; then
-        git fetch origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" || true
+      set -euo pipefail
+
+      # Pick a git base that exists in the fetched history.
+      if [ -n "${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-}" ]; then
+        git fetch origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" >/dev/null 2>&1 || true
         base="origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
-      else
+      elif git -C .. cat-file -e "${CI_COMMIT_BEFORE_SHA:-}^{commit}" 2>/dev/null; then
         base="$CI_COMMIT_BEFORE_SHA"
-        case "$base" in
-          0000000000000000000000000000000000000000) base="HEAD~1" ;;
-        esac
+      elif git -C .. rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+        base="HEAD~1"
+      else
+        # First commit: diff against the empty tree to scan every skill.
+        base="$(git -C .. hash-object -t tree /dev/null)"
       fi
+
+      # Fork merge requests have no variable. Run static rules only.
+      send=()
+      if [ -z "${TYPESAFE_API_KEY:-}" ]; then
+        echo "TYPESAFE_API_KEY is not set. Running static rules only."
+        send=(--no-send)
+      fi
+
       bun run scan --changed --root .. --base "$base" \
-        --provider jev --format json --output ../skill-scan.json
+        --provider jev --format json --output ../skill-scan.json \
+        "${send[@]}"
   artifacts:
     # Keep the report even when the scan fails on findings.
     when: always

@@ -240,7 +240,7 @@ export const findEncoded = (text: string): Decoded[] => {
 
 /** Secret-named key followed by a quoted value: `api_key = "..."`, `"token": '...'`. */
 const SECRET_ASSIGNMENT =
-	/((?:^|[^\w])["']?[\w.-]*(?:password|passwd|secret|token|api[_-]?key|private[_-]?key|access[_-]?key|client[_-]?secret)["']?\s*[:=]\s*)(["'`])((?:(?!\2)[^\\\n]|\\.){8,})\2/gim
+	/((?<![\w])["']?[\w.-]*(?:password|passwd|secret|token|api[_-]?key|private[_-]?key|access[_-]?key|client[_-]?secret)["']?\s*[:=]\s*)(["'`])((?:(?!\2)[^\\\n]|\\.){8,})\2/gim
 /** Unquoted value in an env or YAML line: `API_KEY=abc123...`. */
 const SECRET_PLAIN =
 	/^([ \t]*(?:export[ \t]+)?[\w.-]*(?:PASSWORD|SECRET|TOKEN|API_?KEY|PRIVATE_?KEY)[\w]*[ \t]*[:=][ \t]*)(?![\s"'`$<{[]|\[REDACTED)([^\s#]{12,})/gm

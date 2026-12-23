@@ -27,6 +27,7 @@ bun run scan <paths...> [options]   # scan skill folders or SKILL.md files
 bun run cases [options]             # run security-checklist/cases.json
 bun run rules [options]             # list checklist rules and operands
 bun run index.ts help               # full option list
+bun test                            # unit tests (no API key needed)
 ```
 
 ### Scan
