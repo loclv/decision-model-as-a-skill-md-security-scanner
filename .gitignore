@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Build outputs & binaries
+dist/
+coverage/
+*.tsbuildinfo
+goose-script/skill-scan
+goose-script/skill-scan.exe
+*.o
+*.so
+*.dylib
+*.dll
+
+# Scan report artifacts
+skill-scan.sarif
+skill-scan.json
+
+# Logs
+logs/
+*.log
+
+# Local editor/agent state & OS files
+.freebuff/
+.DS_Store
+Thumbs.db

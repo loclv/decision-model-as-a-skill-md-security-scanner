@@ -21,6 +21,10 @@ bun.lock text eol=lf linguist-generated=true
 *.yml text eol=lf
 *.md text eol=lf
 *.toml text eol=lf
+*.goose text eol=lf
+*.build text eol=lf
+*.c text eol=lf
+*.h text eol=lf
 
 # SVG (treat as text for clean diffs, or binary if large/minified)
 *.svg text eol=lf

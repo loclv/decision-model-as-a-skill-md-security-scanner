@@ -4,10 +4,11 @@ A security scanner for AI agent skill folders. It reads `SKILL.md` and every fil
 
 A skill is judged as a whole folder, not as one file. Attacks hide in second documents, bundled scripts, hidden Unicode, encoded strings, archives and symbolic links.
 
-There are 2 paths:
+There are 3 paths:
 
 - [security-checklist/](security-checklist) — the questions, rules and sample cases, as plain JSON. You can review it without code.
-- [bun-script/](bun-script) — the CLI and library that call the decision models.
+- [bun-script/](bun-script) — the TypeScript/Bun CLI and library that call the decision models.
+- [goose-script/](goose-script) — the native Goose port with a minimal POSIX C sidecar.
 
 ## Decision models
 
@@ -35,7 +36,7 @@ bun run scan ./skill --format sarif --output results.sarif
 
 Static rules run even without the model. Secrets and email addresses are removed before any text leaves the machine.
 
-See [bun-script/README.md](bun-script/README.md) for all options, report formats, exit codes, CI/CD use and library use. See [ci-examples/](ci-examples) for ready-to-copy GitHub Actions and GitLab CI pipelines.
+See [bun-script/README.md](bun-script/README.md) for all options, report formats, exit codes, CI/CD use and library use. See [goose-script/README.md](goose-script/README.md) for building and running the Goose port. See [ci-examples/](ci-examples) for ready-to-copy GitHub Actions and GitLab CI pipelines.
 
 ## Checklist and cases
 
@@ -61,3 +62,9 @@ The checklist also draws on public skill security research:
 - [NVIDIA SkillSpector](https://docs.nvidia.com/skills/scanning-agent-skills) — prompt injection, data exfiltration, privilege escalation, memory poisoning, tool misuse.
 - ["Do Not Mention This to the User" (USENIX Security 2026)](https://www.usenix.org/system/files/usenixsecurity26-liu-yi.pdf) — hidden instructions in comments and invisible Unicode, instruction override.
 - [Claude Agent Skills security](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview) and [Red Hat: Agent Skills threats and controls](https://developers.redhat.com/articles/2026/03/10/agent-skills-explore-security-threats-and-controls).
+
+## Contributing & License
+
+- See [CONTRIBUTING.md](CONTRIBUTING.md) for development, testing, and PR guidelines.
+- See [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
+- Released under the [MIT License](LICENSE).

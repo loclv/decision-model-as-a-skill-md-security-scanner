@@ -1,0 +1,3 @@
+// Build sidecar for goose-script (used by both `goose run` and `goose build`).
+c_sources = ["sys.c"];
+output = "skill-scan";
