@@ -117,11 +117,15 @@ interface Item {
 const render = (items: Item[]) =>
 	items.map((i) => `===== ${i.label} =====\n${i.text}\n`).join('\n')
 
-/** Cut text to about `tokens` tokens, saying how much was cut. */
+/** Cut text to about `tokens` tokens on a UTF-8 character boundary, saying how much was cut. */
 const cap = (text: string, tokens: number): string => {
 	const max = tokens * 3
-	if (Buffer.byteLength(text) <= max) return text
-	const cut = Buffer.from(text).subarray(0, max).toString('utf8')
+	const buf = Buffer.from(text, 'utf8')
+	if (buf.byteLength <= max) return text
+	let end = max
+	// Walk back past UTF-8 continuation bytes so we don't split a multi-byte character.
+	while (end > 0 && ((buf[end] ?? 0) & 0xc0) === 0x80) end--
+	const cut = buf.subarray(0, end).toString('utf8')
 	return `${cut}\n[scanner: cut here; the rest is in the files part]`
 }
 
@@ -146,7 +150,9 @@ const splitItem = (item: Item, tokens: number): Item[] => {
 	return windows.map((text, k) => ({
 		...item,
 		label:
-			windows.length > 1 ? `${item.label} [${k + 1}/${windows.length}]` : item.label,
+			windows.length > 1
+				? `${item.label} [${k + 1}/${windows.length}]`
+				: item.label,
 		text,
 	}))
 }
@@ -174,8 +180,13 @@ export const buildRequests = (
 	if (!Object.keys(questions).length) return { requests: [], truncated: false }
 	const budget = stateBudget(provider, questions)
 	if (budget < 4000)
-		throw new Error(`questions leave too little room for the skill (${budget} tokens)`)
-	const inventory = cap(a.inventory.map((l) => `- ${l}`).join('\n'), Math.floor(budget / 10))
+		throw new Error(
+			`questions leave too little room for the skill (${budget} tokens)`,
+		)
+	const inventory = cap(
+		a.inventory.map((l) => `- ${l}`).join('\n'),
+		Math.floor(budget / 10),
+	)
 	const skill = `name: ${a.name || '(missing)'}\ndescription: ${a.description || '(missing)'}\nfiles:\n${inventory}`
 	const base = {
 		skill,
@@ -184,9 +195,19 @@ export const buildRequests = (
 	}
 	const avail = budget - estimateTokens(base) - 100
 	const items: Item[] = [
-		...a.docs.map((d: Doc) => ({ part: 'files' as const, label: d.path, text: d.text })),
-		...a.revealed.map((d: Doc) => ({ part: 'revealed' as const, label: d.path, text: d.text })),
-	].flatMap((i) => (estimateTokens(render([i])) > avail ? splitItem(i, avail - 50) : [i]))
+		...a.docs.map((d: Doc) => ({
+			part: 'files' as const,
+			label: d.path,
+			text: d.text,
+		})),
+		...a.revealed.map((d: Doc) => ({
+			part: 'revealed' as const,
+			label: d.path,
+			text: d.text,
+		})),
+	].flatMap((i) =>
+		estimateTokens(render([i])) > avail ? splitItem(i, avail - 50) : [i],
+	)
 
 	const chunks: Item[][] = [[]]
 	let used = 0
@@ -259,7 +280,9 @@ export const scanSkill = async (
 	const facts = { ...a.facts }
 	if (truncated) {
 		facts['too_large'] = 1
-		a.notes.push(`Only the first ${requests.length} requests were sent; the rest of the skill was not judged.`)
+		a.notes.push(
+			`Only the first ${requests.length} requests were sent; the rest of the skill was not judged.`,
+		)
 	}
 
 	let answers: Record<string, number> = {}
@@ -271,12 +294,15 @@ export const scanSkill = async (
 		if (!opts.call && !opts.apiKey) error = `${provider.keyEnv} is not set`
 		else
 			try {
-				const responses = await mapLimit(requests, opts.concurrency ?? 3, (req) =>
-					call(req, {
-						...opts.callOptions,
-						apiKey: opts.apiKey ?? '',
-						...(opts.url !== undefined && { url: opts.url }),
-					}),
+				const responses = await mapLimit(
+					requests,
+					opts.concurrency ?? 3,
+					(req) =>
+						call(req, {
+							...opts.callOptions,
+							apiKey: opts.apiKey ?? '',
+							...(opts.url !== undefined && { url: opts.url }),
+						}),
 				)
 				for (const r of responses) {
 					usage.input_tokens += r.usage?.input_tokens ?? 0
@@ -286,8 +312,11 @@ export const scanSkill = async (
 					responses.map((r) => r.answers),
 					noOperands(checklist),
 				)
-				const missing = Object.keys(questions).filter((q) => answers[q] === undefined)
-				if (missing.length) a.notes.push(`No answer for: ${missing.join(', ')}.`)
+				const missing = Object.keys(questions).filter(
+					(q) => answers[q] === undefined,
+				)
+				if (missing.length)
+					a.notes.push(`No answer for: ${missing.join(', ')}.`)
 			} catch (err) {
 				error = (err as Error).message
 			}
@@ -301,16 +330,21 @@ export const scanSkill = async (
 			gate: r.gate,
 			title: r.title,
 			verdict: evaluateRule(r, values, checklist.thresholds),
-			values: Object.fromEntries([...r.yes, ...r.no].map((k) => [k, values[k] ?? null])),
+			values: Object.fromEntries(
+				[...r.yes, ...r.no].map((k) => [k, values[k] ?? null]),
+			),
 		}))
 	const findings = rules.filter((r) => r.verdict === 'finding')
 	// Without answers every model rule is unsure; that is not a result.
-	const unsure = sent && !error ? rules.filter((r) => r.verdict === 'unsure') : []
+	const unsure =
+		sent && !error ? rules.filter((r) => r.verdict === 'unsure') : []
 	const status: Status = error
 		? 'error'
 		: findings.some((r) => r.gate === 'block')
 			? 'block'
-			: findings.length || a.problems.length || unsure.some((r) => r.gate === 'block')
+			: findings.length ||
+					a.problems.length ||
+					unsure.some((r) => r.gate === 'block')
 				? 'review'
 				: 'pass'
 	return {
@@ -329,7 +363,10 @@ export const scanSkill = async (
 		notes: a.notes,
 		problems: a.problems,
 		redactions: a.redactions,
-		estimatedTokens: requests.reduce((n, r) => n + estimateTokens(provider.toWire(r)), 0),
+		estimatedTokens: requests.reduce(
+			(n, r) => n + estimateTokens(provider.toWire(r)),
+			0,
+		),
 		usage,
 		requests,
 		...(error !== undefined && { error }),

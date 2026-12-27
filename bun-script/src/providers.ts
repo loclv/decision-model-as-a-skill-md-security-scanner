@@ -112,8 +112,11 @@ export const postJson = async (
 		}
 		if (res.ok) return await res.json()
 		const detail = (await res.text().catch(() => '')).slice(0, 500)
-		const after = Number(res.headers.get('retry-after'))
-		if (Number.isFinite(after) && after >= 0) retryAfter = after
+		const rawAfter = res.headers.get('retry-after')
+		if (rawAfter !== null && rawAfter.trim() !== '') {
+			const after = Number(rawAfter)
+			if (Number.isFinite(after) && after >= 0) retryAfter = after
+		}
 		lastError = new ApiError(`HTTP ${res.status}: ${detail}`, res.status)
 		if (!RETRY_STATUS.has(res.status)) throw lastError
 	}

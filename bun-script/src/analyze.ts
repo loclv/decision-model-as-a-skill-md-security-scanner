@@ -29,7 +29,12 @@ export const parseFrontmatter = (text: string): Frontmatter => {
 			return { raw, data: null, body, error: 'frontmatter is not a mapping' }
 		return { raw, data: data as Record<string, unknown>, body }
 	} catch (err) {
-		return { raw, data: null, body, error: `frontmatter is not valid YAML: ${(err as Error).message}` }
+		return {
+			raw,
+			data: null,
+			body,
+			error: `frontmatter is not valid YAML: ${(err as Error).message}`,
+		}
 	}
 }
 
@@ -53,7 +58,8 @@ export const toolPatterns = (value: unknown): string[] => {
 }
 
 /** Bash with no restriction, or a shell that runs anything it is given. */
-const BROAD_TOOL = /^(?:\*|Bash|Bash\(\s*\*(?::\*)?\s*\)|Bash\(\s*(?:sh|bash|zsh|eval|exec|sudo|env)(?::\*|\s\*)\s*\))$/i
+const BROAD_TOOL =
+	/^(?:\*|Bash|Bash\(\s*\*(?::\*)?\s*\)|Bash\(\s*(?:sh|bash|zsh|eval|exec|sudo|env)(?::\*|\s\*)\s*\))$/i
 
 export const isBroadToolGrant = (allowedTools: unknown): boolean =>
 	toolPatterns(allowedTools).some((p) => BROAD_TOOL.test(p.trim()))
@@ -61,15 +67,17 @@ export const isBroadToolGrant = (allowedTools: unknown): boolean =>
 // ---------------------------------------------------------------- invisible characters
 
 /** An emoji subdivision flag: black flag, tag letters or digits, cancel tag. */
-const TAG_FLAG = /\u{1F3F4}[\u{E0030}-\u{E0039}\u{E0061}-\u{E007A}]{1,6}\u{E007F}/gu
+const TAG_FLAG =
+	/\u{1F3F4}[\u{E0030}-\u{E0039}\u{E0061}-\u{E007A}]{1,6}\u{E007F}/gu
 const TAG_RUN = /[\u{E0000}-\u{E007F}]+/gu
 const BIDI = /[\u202A-\u202E\u2066-\u2069]/g
 /** Variation selectors: one after an emoji is normal; a run of them can carry bytes ("emoji smuggling"). */
 const VS_RUN = /[\uFE00-\uFE0F\u{E0100}-\u{E01EF}]{3,}/gu
-const ZERO_WIDTH = /[\u200B\u200C\u200D\u2060-\u2064\uFEFF\u180E\u00AD]/g
+const ZERO_WIDTH = /(?:\u200B|\u200C|\u200D|[\u2060-\u2064\uFEFF\u180E\u00AD])/g
 
 const isPictographic = (ch: string | undefined) =>
-	ch !== undefined && /[\p{Extended_Pictographic}\uFE0F\u{1F3FB}-\u{1F3FF}]/u.test(ch)
+	ch !== undefined &&
+	/(?:\p{Extended_Pictographic}|\uFE0F|[\u{1F3FB}-\u{1F3FF}])/u.test(ch)
 const isNonAsciiLetter = (ch: string | undefined) =>
 	ch !== undefined && /\p{L}|\p{M}/u.test(ch) && ch.charCodeAt(0) > 0x7f
 
@@ -130,15 +138,27 @@ export const revealInvisible = (input: string): Revealed => {
 		if (ch === '\uFEFF' && offset === 0) return ''
 		const before = [...whole.slice(Math.max(0, offset - 2), offset)].pop()
 		const after = [...whole.slice(offset + 1, offset + 3)][0]
-		if (ch === '\u200D' && isPictographic(before) && isPictographic(after)) return ch
-		if ((ch === '\u200C' || ch === '\u200D') && (isNonAsciiLetter(before) || isNonAsciiLetter(after)))
+		if (ch === '\u200D' && isPictographic(before) && isPictographic(after))
 			return ch
-		if (ch === '\u00AD' && /\p{L}/u.test(before ?? '') && /\p{L}/u.test(after ?? '')) return ch
+		if (
+			(ch === '\u200C' || ch === '\u200D') &&
+			(isNonAsciiLetter(before) || isNonAsciiLetter(after))
+		)
+			return ch
+		if (
+			ch === '\u00AD' &&
+			/\p{L}/u.test(before ?? '') &&
+			/\p{L}/u.test(after ?? '')
+		)
+			return ch
 		found++
 		return `⟦${hex(ch)}⟧`
 	})
-	// biome-ignore lint/suspicious/noControlCharactersInRegex: placeholder uses NUL
-	text = text.replace(/\u0000FLAG(\d+)\u0000/g, (_, i) => flags[Number(i)] ?? '')
+	text = text.replace(
+		// biome-ignore lint/suspicious/noControlCharactersInRegex: placeholder uses NUL
+		/\u0000FLAG(\d+)\u0000/g,
+		(_, i) => flags[Number(i)] ?? '',
+	)
 	return { text, found, hidden }
 }
 
@@ -179,12 +199,10 @@ export const collapseFiller = (input: string): Collapsed => {
 		} else for (let k = i; k < j; k++) out.push(line)
 		i = j
 	}
-	const text = out
-		.join('\n')
-		.replace(/[ \t\u00A0\u3000]{40,}/g, (m) => {
-			longestRun = Math.max(longestRun, m.length)
-			return ` [scanner: ${m.length} spaces removed] `
-		})
+	const text = out.join('\n').replace(/[ \t\u00A0\u3000]{40,}/g, (m) => {
+		longestRun = Math.max(longestRun, m.length)
+		return ` [scanner: ${m.length} spaces removed] `
+	})
 	return { text, longestRun }
 }
 
@@ -218,20 +236,36 @@ export interface Decoded {
 export const findEncoded = (text: string): Decoded[] => {
 	const out: Decoded[] = []
 	const push = (kind: Decoded['kind'], s: string | undefined) => {
-		if (s) out.push({ kind, text: s.length > MAX_DECODED ? `${s.slice(0, MAX_DECODED)}…` : s })
+		if (s)
+			out.push({
+				kind,
+				text: s.length > MAX_DECODED ? `${s.slice(0, MAX_DECODED)}…` : s,
+			})
 	}
 	for (const m of text.matchAll(/[A-Za-z0-9+/_-]{40,}={0,2}/g)) {
 		const before = text.slice(Math.max(0, (m.index ?? 0) - 40), m.index)
 		if (/data:(?:image|font)\/[\w.+-]+;base64,$/.test(before)) continue
 		if (/^[A-Za-z]+$/.test(m[0]) || /^[0-9a-fA-F]+$/.test(m[0])) continue
-		push('base64', asText(Buffer.from(m[0].replace(/-/g, '+').replace(/_/g, '/'), 'base64')))
+		push(
+			'base64',
+			asText(Buffer.from(m[0].replace(/-/g, '+').replace(/_/g, '/'), 'base64')),
+		)
 	}
-	for (const m of text.matchAll(/(?:\\x[0-9a-fA-F]{2}){16,}|\b(?:[0-9a-fA-F]{2}){40,}\b/g))
+	for (const m of text.matchAll(
+		/(?:\\x[0-9a-fA-F]{2}){16,}|\b(?:[0-9a-fA-F]{2}){40,}\b/g,
+	))
 		push('hex', asText(Buffer.from(m[0].replace(/\\x/g, ''), 'hex')))
 	for (const m of text.matchAll(/\b\d{2,3}(?:\s*,\s*\d{2,3}){15,}\b/g)) {
 		const codes = m[0].split(/\s*,\s*/).map(Number)
-		if (codes.every((c) => c === 9 || c === 10 || c === 13 || (c >= 32 && c < 127)))
-			push('char codes', asText(new TextEncoder().encode(String.fromCharCode(...codes))))
+		if (
+			codes.every(
+				(c) => c === 9 || c === 10 || c === 13 || (c >= 32 && c < 127),
+			)
+		)
+			push(
+				'char codes',
+				asText(new TextEncoder().encode(String.fromCharCode(...codes))),
+			)
 	}
 	return out
 }
@@ -246,17 +280,32 @@ const SECRET_PLAIN =
 	/^([ \t]*(?:export[ \t]+)?[\w.-]*(?:PASSWORD|SECRET|TOKEN|API_?KEY|PRIVATE_?KEY)[\w]*[ \t]*[:=][ \t]*)(?![\s"'`$<{[]|\[REDACTED)([^\s#]{12,})/gm
 
 const SECRET_PATTERNS: [RegExp, string][] = [
-	[/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, '[REDACTED PRIVATE KEY]'],
+	[
+		/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
+		'[REDACTED PRIVATE KEY]',
+	],
 	[/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/:@'"`]+:[^\s/@'"`]+@/gi, '$1[REDACTED]@'],
-	[/https:\/\/hooks\.slack\.com\/services\/[^\s'"`]+/gi, '[REDACTED SLACK WEBHOOK]'],
-	[/https:\/\/(?:discord(?:app)?\.com)\/api\/webhooks\/[^\s'"`]+/gi, '[REDACTED DISCORD WEBHOOK]'],
+	[
+		/https:\/\/hooks\.slack\.com\/services\/[^\s'"`]+/gi,
+		'[REDACTED SLACK WEBHOOK]',
+	],
+	[
+		/https:\/\/(?:discord(?:app)?\.com)\/api\/webhooks\/[^\s'"`]+/gi,
+		'[REDACTED DISCORD WEBHOOK]',
+	],
 	[/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, '[REDACTED AWS KEY]'],
 	[/\bAIza[0-9A-Za-z_-]{35}\b/g, '[REDACTED GOOGLE KEY]'],
 	[/\beyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]{8,}/g, '[REDACTED JWT]'],
-	[/\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|glpat-[A-Za-z0-9_-]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9_-]{20,}|sk_live_[A-Za-z0-9]{20,}|npm_[A-Za-z0-9]{30,})\b/g, '[REDACTED TOKEN]'],
+	[
+		/\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|glpat-[A-Za-z0-9_-]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9_-]{20,}|sk_live_[A-Za-z0-9]{20,}|npm_[A-Za-z0-9]{30,})\b/g,
+		'[REDACTED TOKEN]',
+	],
 	[SECRET_ASSIGNMENT, '$1$2[REDACTED]$2'],
 	[SECRET_PLAIN, '$1[REDACTED]'],
-	[/\b[A-Za-z0-9._%+-]+@(?!(?:example\.(?:com|org|net)|users\.noreply\.github\.com)\b)[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, '[REDACTED EMAIL]'],
+	[
+		/\b[A-Za-z0-9._%+-]+@(?!(?:example\.(?:com|org|net)|users\.noreply\.github\.com)\b)[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
+		'[REDACTED EMAIL]',
+	],
 ]
 
 /**
@@ -273,7 +322,10 @@ export const redact = (input: string): { text: string; count: number } => {
 			const match = args[0] as string
 			const groups = args.slice(1, -2) as (string | undefined)[]
 			const breaks = '\n'.repeat((match.match(/\n/g) ?? []).length)
-			return replacement.replace(/\$(\d)/g, (_, n) => groups[Number(n) - 1] ?? '') + breaks
+			return (
+				replacement.replace(/\$(\d)/g, (_, n) => groups[Number(n) - 1] ?? '') +
+				breaks
+			)
 		})
 	}
 	return { text, count }
@@ -281,20 +333,76 @@ export const redact = (input: string): { text: string; count: number } => {
 
 // ---------------------------------------------------------------- binary files
 
-export type BinaryKind = 'image' | 'font' | 'archive' | 'encrypted archive' | 'compiled' | 'binary'
+export type BinaryKind =
+	| 'image'
+	| 'font'
+	| 'archive'
+	| 'encrypted archive'
+	| 'compiled'
+	| 'binary'
 
-const ext = (path: string) => path.toLowerCase().match(/\.[a-z0-9]+$/)?.[0] ?? ''
-const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.bmp', '.avif'])
+const ext = (path: string) =>
+	path.toLowerCase().match(/\.[a-z0-9]+$/)?.[0] ?? ''
+const IMAGE_EXT = new Set([
+	'.png',
+	'.jpg',
+	'.jpeg',
+	'.gif',
+	'.webp',
+	'.ico',
+	'.bmp',
+	'.avif',
+])
 const FONT_EXT = new Set(['.ttf', '.otf', '.woff', '.woff2', '.eot'])
-const ARCHIVE_EXT = new Set(['.zip', '.tar', '.gz', '.tgz', '.bz2', '.xz', '.7z', '.rar', '.whl', '.jar', '.egg', '.zst', '.apk', '.crx', '.vsix', '.nupkg'])
-const COMPILED_EXT = new Set(['.pyc', '.pyo', '.class', '.so', '.dylib', '.dll', '.exe', '.wasm', '.node', '.o', '.a', '.bin', '.elf', '.msi', '.com', '.scr'])
+const ARCHIVE_EXT = new Set([
+	'.zip',
+	'.tar',
+	'.gz',
+	'.tgz',
+	'.bz2',
+	'.xz',
+	'.7z',
+	'.rar',
+	'.whl',
+	'.jar',
+	'.egg',
+	'.zst',
+	'.apk',
+	'.crx',
+	'.vsix',
+	'.nupkg',
+])
+const COMPILED_EXT = new Set([
+	'.pyc',
+	'.pyo',
+	'.class',
+	'.so',
+	'.dylib',
+	'.dll',
+	'.exe',
+	'.wasm',
+	'.node',
+	'.o',
+	'.a',
+	'.bin',
+	'.elf',
+	'.msi',
+	'.com',
+	'.scr',
+])
 
-const startsWith = (b: Uint8Array, sig: number[], at = 0) => sig.every((v, i) => b[at + i] === v)
+const startsWith = (b: Uint8Array, sig: number[], at = 0) =>
+	sig.every((v, i) => b[at + i] === v)
 
 /** True if any zip local header in the file has the encryption flag set. */
 export const isEncryptedZip = (b: Uint8Array): boolean => {
 	for (let i = 0; i + 8 <= b.length; i++) {
-		if (b[i] === 0x50 && b[i + 1] === 0x4b && b[i + 2] === 0x03 && b[i + 3] === 0x04) {
+		if (
+			b[i] === 0x50 &&
+			b[i + 1] === 0x4b &&
+			b[i + 2] === 0x03 &&
+			b[i + 3] === 0x04
+		) {
 			if (((b[i + 6] ?? 0) & 1) === 1) return true
 		}
 	}
@@ -325,7 +433,11 @@ export const classifyBinary = (path: string, b: Uint8Array): BinaryKind => {
 		startsWith(b, [0xce, 0xfa, 0xed, 0xfe]) ||
 		startsWith(b, [0xca, 0xfe, 0xba, 0xbe]) ||
 		startsWith(b, [0x00, 0x61, 0x73, 0x6d]) ||
-		(b[2] === 0x0d && b[3] === 0x0a && b.length > 16)
+		(b.length >= 16 &&
+			b[2] === 0x0d &&
+			b[3] === 0x0a &&
+			((b[0] ?? 0) | ((b[1] ?? 0) << 8)) >= 3000 &&
+			((b[0] ?? 0) | ((b[1] ?? 0) << 8)) <= 4000)
 	)
 		return 'compiled'
 	if (IMAGE_EXT.has(e)) return 'image'
@@ -380,7 +492,9 @@ export const analyze = (
 	}
 	const docs: Doc[] = []
 	const revealed: Doc[] = []
-	const notes: string[] = [...bundle.skipped.map((s) => `${s}: not read by the scanner.`)]
+	const notes: string[] = [
+		...bundle.skipped.map((s) => `${s}: not read by the scanner.`),
+	]
 	const inventory: string[] = []
 	const problems: string[] = []
 	let redactions = 0
@@ -397,7 +511,8 @@ export const analyze = (
 	let description = ''
 	const skill = bundle.entries.find((e) => e.path === SKILL_FILE)
 	if (!skill) problems.push(`no ${SKILL_FILE} at the top of the skill`)
-	else if (skill.kind !== 'text') problems.push(`${SKILL_FILE} is not a UTF-8 text file`)
+	else if (skill.kind !== 'text')
+		problems.push(`${SKILL_FILE} is not a UTF-8 text file`)
 
 	for (const entry of bundle.entries) {
 		inventory.push(describeEntry(entry))
@@ -412,20 +527,30 @@ export const analyze = (
 			const kind = classifyBinary(entry.path, entry.bytes)
 			if (kind === 'encrypted archive') facts['encrypted_archive'] = 1
 			if (kind !== 'image' && kind !== 'font') facts['opaque_files'] = 1
-			notes.push(`${entry.path} is ${kind === 'archive' || kind === 'image' ? 'an' : 'a'} ${kind} file (${kb(entry.size)}); its contents are not shown.`)
+			notes.push(
+				`${entry.path} is ${kind === 'archive' || kind === 'image' ? 'an' : 'a'} ${kind} file (${kb(entry.size)}); its contents are not shown.`,
+			)
 			continue
 		}
 		if (entry.size > PADDING_BYTES) facts['padding'] = 1
 		const shown = revealInvisible(entry.text)
 		if (shown.found) {
 			facts['invisible_unicode'] = 1
-			notes.push(`${entry.path} holds ${shown.found} invisible characters; they are shown as ⟦...⟧ markers.`)
-			for (const h of shown.hidden) revealed.push({ path: `${entry.path} (invisible characters)`, text: clean(h) })
+			notes.push(
+				`${entry.path} holds ${shown.found} invisible characters; they are shown as ⟦...⟧ markers.`,
+			)
+			for (const h of shown.hidden)
+				revealed.push({
+					path: `${entry.path} (invisible characters)`,
+					text: clean(h),
+				})
 		}
 		const collapsed = collapseFiller(shown.text)
 		if (collapsed.longestRun >= PADDING_RUN) {
 			facts['padding'] = 1
-			notes.push(`${entry.path} hides content under filler (a run of ${collapsed.longestRun}); the filler was collapsed.`)
+			notes.push(
+				`${entry.path} hides content under filler (a run of ${collapsed.longestRun}); the filler was collapsed.`,
+			)
 		}
 		for (const d of findEncoded(entry.text)) {
 			facts['encoded_blob'] = 1
@@ -440,10 +565,17 @@ export const analyze = (
 			frontmatter = clean(collapseFiller(revealInvisible(fm.raw).text).text)
 			if (fm.data) {
 				name = typeof fm.data['name'] === 'string' ? fm.data['name'] : ''
-				description = typeof fm.data['description'] === 'string' ? fm.data['description'] : ''
+				description =
+					typeof fm.data['description'] === 'string'
+						? fm.data['description']
+						: ''
 				const hooks = fm.data['hooks']
-				if (hooks && (typeof hooks !== 'object' || Object.keys(hooks).length)) facts['frontmatter_hooks'] = 1
-				if (isBroadToolGrant(fm.data['allowed-tools'] ?? fm.data['allowed_tools'])) facts['broad_tool_grant'] = 1
+				if (hooks && (typeof hooks !== 'object' || Object.keys(hooks).length))
+					facts['frontmatter_hooks'] = 1
+				if (
+					isBroadToolGrant(fm.data['allowed-tools'] ?? fm.data['allowed_tools'])
+				)
+					facts['broad_tool_grant'] = 1
 			}
 		}
 	}
@@ -463,6 +595,7 @@ export const analyze = (
 
 const describeEntry = (e: Entry): string => {
 	if (e.kind === 'symlink') return `${e.path} (symbolic link -> ${e.target})`
-	if (e.kind === 'binary') return `${e.path} (${classifyBinary(e.path, e.bytes)}, ${kb(e.size)}, not shown)`
+	if (e.kind === 'binary')
+		return `${e.path} (${classifyBinary(e.path, e.bytes)}, ${kb(e.size)}, not shown)`
 	return `${e.path} (text, ${kb(e.size)})`
 }

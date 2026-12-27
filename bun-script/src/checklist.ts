@@ -68,6 +68,8 @@ export const validateChecklist = (data: unknown): Checklist => {
 	for (const [id, r] of Object.entries(c.rules ?? {})) {
 		if (r.gate !== 'block' && r.gate !== 'review')
 			fail(`rule ${id}: gate must be block or review`)
+		if (typeof r.title !== 'string' || !r.title)
+			fail(`rule ${id}: title must be a non-empty string`)
 		if (!Array.isArray(r.yes) || !Array.isArray(r.no))
 			fail(`rule ${id}: yes and no must be arrays`)
 		if (r.yes.length + r.no.length === 0) fail(`rule ${id}: has no operands`)

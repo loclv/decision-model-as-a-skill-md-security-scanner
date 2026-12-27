@@ -24,13 +24,15 @@
 				"noSvgWithoutTitle": "off"
 			},
 			"complexity": {
-				"useArrowFunction": "off"
+				"useArrowFunction": "off",
+				"useLiteralKeys": "off"
 			}
 		}
 	},
 	"javascript": {
 		"formatter": {
-			"quoteStyle": "single"
+			"quoteStyle": "single",
+			"semicolons": "asNeeded"
 		}
 	},
 	"assist": {

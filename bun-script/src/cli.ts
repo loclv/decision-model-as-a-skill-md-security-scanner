@@ -56,7 +56,6 @@ const BOOL_FLAGS = new Set([
 	'send',
 	'dump',
 	'changed',
-	'redact',
 	'no-redact',
 	'help',
 	'version',

@@ -4,7 +4,15 @@
  * scanner always judges the whole folder, never SKILL.md alone.
  */
 import { lstat, readdir, readlink, realpath } from 'node:fs/promises'
-import { basename, dirname, join, posix, relative, resolve, sep } from 'node:path'
+import {
+	basename,
+	dirname,
+	join,
+	posix,
+	relative,
+	resolve,
+	sep,
+} from 'node:path'
 
 export type Entry =
 	| { path: string; kind: 'text'; text: string; size: number }
@@ -53,7 +61,11 @@ export const decodeEntry = (path: string, bytes: Uint8Array): Entry => {
 
 /** True if `target`, resolved from `from` inside a skill at `/`, leaves the skill. */
 const escapesSkill = (from: string, target: string): boolean => {
-	if (posix.isAbsolute(target) || /^[A-Za-z]:[\\/]/.test(target) || target.startsWith('~'))
+	if (
+		posix.isAbsolute(target) ||
+		/^[A-Za-z]:[\\/]/.test(target) ||
+		target.startsWith('~')
+	)
 		return true
 	const resolved = posix.resolve('/skill', posix.dirname(from), target)
 	return !(resolved === '/skill' || resolved.startsWith('/skill/'))
@@ -66,8 +78,10 @@ export const bundleFromFiles = (
 ): SkillBundle => {
 	const entries: Entry[] = []
 	for (const [rawPath, value] of Object.entries(files)) {
-		const path = posix.normalize(rawPath.replaceAll('\\', '/')).replace(/^\.\//, '')
-		if (path.startsWith('../') || posix.isAbsolute(path))
+		const path = posix
+			.normalize(rawPath.replaceAll('\\', '/'))
+			.replace(/^\.\//, '')
+		if (path === '..' || path.startsWith('../') || posix.isAbsolute(path))
 			throw new Error(`file path leaves the skill: ${rawPath}`)
 		if (typeof value === 'string')
 			entries.push(decodeEntry(path, new TextEncoder().encode(value)))
@@ -143,13 +157,19 @@ export const bundleFromDir = async (dir: string): Promise<SkillBundle> => {
 			}
 			const file = Bun.file(childAbs)
 			if (file.size > MAX_FILE_BYTES) {
-				const head = new Uint8Array(await file.slice(0, MAX_FILE_BYTES).arrayBuffer())
+				const head = new Uint8Array(
+					await file.slice(0, MAX_FILE_BYTES).arrayBuffer(),
+				)
 				const entry = decodeEntry(childRel, head)
 				entries.push({ ...entry, size: file.size } as Entry)
-				skipped.push(`${childRel} (only the first ${MAX_FILE_BYTES} bytes read)`)
+				skipped.push(
+					`${childRel} (only the first ${MAX_FILE_BYTES} bytes read)`,
+				)
 				continue
 			}
-			entries.push(decodeEntry(childRel, new Uint8Array(await file.arrayBuffer())))
+			entries.push(
+				decodeEntry(childRel, new Uint8Array(await file.arrayBuffer())),
+			)
 		}
 	}
 	await walk(root, '')
@@ -173,7 +193,11 @@ export const findSkills = async (paths: string[]): Promise<string[]> => {
 			continue
 		}
 		const glob = new Bun.Glob(`**/${SKILL_FILE}`)
-		for await (const hit of glob.scan({ cwd: abs, dot: true, followSymlinks: false })) {
+		for await (const hit of glob.scan({
+			cwd: abs,
+			dot: true,
+			followSymlinks: false,
+		})) {
 			if (hit.split(/[\\/]/).some((part) => IGNORED_DIRS.has(part))) continue
 			out.add(dirname(join(abs, hit)))
 		}
@@ -194,7 +218,10 @@ export const skillsForChangedFiles = async (
 	const topAbs = resolve(top)
 	for (const file of changed) {
 		let dir = dirname(resolve(topAbs, file))
-		while (relative(topAbs, dir) !== '..' && !relative(topAbs, dir).startsWith(`..${sep}`)) {
+		while (
+			relative(topAbs, dir) !== '..' &&
+			!relative(topAbs, dir).startsWith(`..${sep}`)
+		) {
 			if (await exists(join(dir, SKILL_FILE))) {
 				out.add(dir)
 				break

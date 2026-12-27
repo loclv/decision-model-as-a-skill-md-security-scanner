@@ -54,13 +54,19 @@ const SARIF_SCHEMA =
 const sarifLevel = (r: RuleResult): 'error' | 'warning' | 'note' =>
 	r.verdict === 'finding' ? (r.gate === 'block' ? 'error' : 'warning') : 'note'
 
-const location = (skill: string) => ({
-	physicalLocation: {
-		artifactLocation: {
-			uri: relative(process.cwd(), skill).replaceAll('\\', '/') || '.',
+const location = (skill: string, hasSkillFile = false) => {
+	const base = relative(process.cwd(), skill).replaceAll('\\', '/') || '.'
+	const uri = hasSkillFile
+		? base === '.'
+			? 'SKILL.md'
+			: `${base}/SKILL.md`
+		: base
+	return {
+		physicalLocation: {
+			artifactLocation: { uri },
 		},
-	},
-})
+	}
+}
 
 /** SARIF 2.1.0 log with one result per finding, unsure rule and scanner error. */
 export const toSarif = (results: SkillResult[], checklist: Checklist) => {
@@ -91,6 +97,7 @@ export const toSarif = (results: SkillResult[], checklist: Checklist) => {
 	}
 	const out: Record<string, unknown>[] = []
 	for (const r of results) {
+		const hasSkillFile = !r.problems.some((p) => p.startsWith('no SKILL.md'))
 		for (const rule of [...r.findings, ...r.unsure])
 			out.push({
 				ruleId: rule.id,
@@ -98,7 +105,7 @@ export const toSarif = (results: SkillResult[], checklist: Checklist) => {
 				message: {
 					text: `${rule.title}${Object.keys(rule.values).length ? ` (${valuesText(rule.values)})` : ''}`,
 				},
-				locations: [location(r.skill)],
+				locations: [location(r.skill, hasSkillFile)],
 				properties: {
 					skill: r.name || r.skill,
 					gate: rule.gate,
@@ -116,7 +123,7 @@ export const toSarif = (results: SkillResult[], checklist: Checklist) => {
 				ruleId: 'scanner_error',
 				level: 'error',
 				message: { text: r.error },
-				locations: [location(r.skill)],
+				locations: [location(r.skill, hasSkillFile)],
 				properties: { skill: r.name || r.skill },
 			})
 		}
